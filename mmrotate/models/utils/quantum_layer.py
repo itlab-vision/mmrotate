@@ -35,8 +35,11 @@ class QuantumLayer(BaseModule):
             Defaults to True.
         scale_input (bool, optional): Whether to apply tanh(x) * (pi / 2) to
             scale inputs into [-pi/2, pi/2] rotation range. Defaults to True.
-        q_scale (float, optional): Initial scale factor for quantum output.
-            If None, scaling is omitted. Defaults to 0.05.
+        q_scale (float, optional): Initial learnable scale for the quantum
+            branch output. If None, scaling is omitted. Defaults to 0.05.
+        c_scale (float, optional): Initial learnable scale for the classical
+            residual output. If None, scaling is omitted. Only used when
+            residual is True. Defaults to 1.0.
         norm_cfg (dict, optional): Config dict for normalization layer.
             Defaults to None.
         device_cfg (dict, optional): Configuration for PennyLane quantum
@@ -63,6 +66,7 @@ class QuantumLayer(BaseModule):
                  residual=True,
                  scale_input=True,
                  q_scale=0.05,
+                 c_scale=1.0,
                  norm_cfg=None,
                  device_cfg=None,
                  init_cfg=None):
@@ -81,11 +85,18 @@ class QuantumLayer(BaseModule):
         if device_cfg is not None:
             self.device_cfg.update(device_cfg)
 
+        # Resolve scale
         if q_scale is not None:
             self.q_scale = nn.Parameter(
                 torch.tensor(float(q_scale), dtype=torch.float32))
         else:
             self.q_scale = None
+
+        if c_scale is not None:
+            self.c_scale = nn.Parameter(
+                torch.tensor(float(c_scale), dtype=torch.float32))
+        else:
+            self.c_scale = None
 
         # Project input features to the number of qubits
         if input_dim == num_qubits:
@@ -203,15 +214,19 @@ class QuantumLayer(BaseModule):
             device=x_in.device)
 
         # Project quantum output to the required output dimension
-        out_2d = self.out(q_out)
+        quantum_out = self.out(q_out)
 
-        if self.q_scale is not None:
-            out_2d = self.q_scale * out_2d
+        if not self.residual:
+            output = quantum_out
+        else:
+            classical_out = self.residual_layer(x_2d)
+            if self.c_scale is not None:
+                classical_out = self.c_scale * classical_out
+            if self.q_scale is not None:
+                quantum_out = self.q_scale * quantum_out
+            output = classical_out + quantum_out
 
-        if self.residual:
-            out_2d = self.residual_layer(x_2d) + out_2d
-
-        return out_2d.reshape(*orig_shape[:-1], self.output_dim)
+        return output.reshape(*orig_shape[:-1], self.output_dim)
 
 
 def build_quantum_layer(cfg):

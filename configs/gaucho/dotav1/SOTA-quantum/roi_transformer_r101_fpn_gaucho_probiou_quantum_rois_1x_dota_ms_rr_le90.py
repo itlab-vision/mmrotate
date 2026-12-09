@@ -12,7 +12,8 @@ quantum_layer_cfg = dict(
     reps=2,
     residual=True,
     scale_input=True,
-    q_scale=0.05)
+    q_scale=0.0,
+    c_scale=0.0)
 
 model = dict(
     roi_head=dict(bbox_head=[

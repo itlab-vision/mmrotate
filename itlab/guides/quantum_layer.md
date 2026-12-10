@@ -38,6 +38,27 @@ Setting either scale to `None` omits scaling for that branch (equivalent to a fi
 
 When `residual=False`, only the quantum processing branch contributes to the output, and `c_scale` is unused.
 
+### Training Metrics
+
+`train_detector` automatically registers `QuantumLoggingHook`. Each quantum
+layer adds metrics under `quantum/<module path>/<branch>/`, where `<branch>`
+is `quantum` or `classical`:
+
+- `scale`: the coefficient used during the forward pass (`1` if disabled).
+- `norm`: L2 norm of the branch output before scaling.
+- `weighted_norm`: L2 norm of the actual scaled contribution.
+
+These metrics appear alongside losses in the standard text and JSON training
+logs, once per `log_config.interval` iterations (50 batches by default).
+Only the last forward call for each branch in the latest batch is reported.
+There is no accumulation or averaging across calls, batches, or GPUs.
+Distributed training logs the local values from rank zero.
+Loss logging keeps its standard averaging behavior. Full output tensors are
+not logged. L2 norms depend on the output tensor size.
+Validation does not collect these metrics. With `residual=False`, the classical
+metrics are absent; the current forward does not apply `q_scale` in this mode,
+so the quantum `weighted_norm` equals `norm`.
+
 ______________________________________________________________________
 
 ## 2. Builder and Configuration

@@ -20,20 +20,23 @@ For example, in oriented object detection, box representations and transformatio
 
 The module also supports arbitrary leading tensor dimensions. For example, an input of shape `(batch_size, sequence_length, input_dim)` produces an output of shape `(batch_size, sequence_length, output_dim)`.
 
-### Residual Connection and Quantum Scaling
+### Residual Connection and Branch Scaling
 
-When `residual=True`, the original input is added to the output of the quantum processing branch.
+When `residual=True`, the classical residual and quantum processing branches are weighted by learnable scalar parameters and added together.
 
 If `input_dim` equals `output_dim`, the input is added directly using an identity mapping. Otherwise, a learnable linear projection transforms the input from `input_dim` to `output_dim` before addition.
 
-The output is therefore computed as: `y = R(x) + q_scale * Q(x)`,
+The output is therefore computed as: `y = c_scale * R(x) + q_scale * Q(x)`,
 where:
 
 - `R(x)` denotes the residual mapping of the classical input.
 - `Q(x)` denotes the quantum processing branch (including classical input projection, optional normalization, quantum circuit, and classical output projection).
-- `q_scale` is an optional learnable scalar parameter (defaulting to `0.05`) that smoothly controls the magnitude of the quantum contribution and allows tracking its evolution during training.
+- `q_scale` is an optional learnable scalar parameter (defaulting to `0.05`) that controls the quantum contribution.
+- `c_scale` is an optional learnable scalar parameter (defaulting to `1.0`) that controls the classical residual contribution.
 
-When `residual=False`, only the quantum processing branch contributes to the output.
+Setting either scale to `None` omits scaling for that branch (equivalent to a fixed multiplier of 1).
+
+When `residual=False`, only the quantum processing branch contributes to the output, and `c_scale` is unused.
 
 ______________________________________________________________________
 
@@ -52,7 +55,8 @@ layer = build_quantum_layer(dict(
     reps=2,              # Depth / repetitions of variational layers
     residual=True,       # Whether to add a residual connection
     scale_input=True,    # Scales encoded angles to [-pi/2, pi/2]
-    q_scale=0.05,        # Learnable scale parameter (defaults to 0.05)
+    q_scale=0.05,        # Learnable quantum scale (defaults to 0.05)
+    c_scale=1.0,         # Learnable classical scale (defaults to 1.0)
     norm_cfg=None,       # Normalization layer config (defaults to None)
     device_cfg=None))    # Device config dict (defaults to 'default.qubit' with 'backprop')
 ```
@@ -85,6 +89,7 @@ layer_ln = build_quantum_layer(dict(
     reps=2,
     residual=True,
     q_scale=0.05,
+    c_scale=1.0,
     norm_cfg=dict(type='LN')))
 
 # Configuration with BatchNorm1d
@@ -96,6 +101,7 @@ layer_bn = build_quantum_layer(dict(
     reps=2,
     residual=True,
     q_scale=0.05,
+    c_scale=1.0,
     norm_cfg=dict(type='BN1d')))
 ```
 
@@ -135,6 +141,7 @@ quantum_layer_cfg = dict(
     residual=True,
     scale_input=True,
     q_scale=0.05,
+    c_scale=1.0,
     device_cfg=dict(
         type='default.qubit',
         diff_method='backprop'))
@@ -149,6 +156,7 @@ quantum_layer_cfg = dict(
     residual=True,
     scale_input=True,
     q_scale=0.05,
+    c_scale=1.0,
     device_cfg=dict(
         type='qiskit.remote',
         backend='ibm_brisbane',

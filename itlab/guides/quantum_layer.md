@@ -40,24 +40,25 @@ When `residual=False`, only the quantum processing branch contributes to the out
 
 ### Training Metrics
 
-`train_detector` automatically registers `QuantumLoggingHook`. Each quantum
-layer adds metrics under `quantum/<module path>/<branch>/`, where `<branch>`
-is `quantum` or `classical`:
+`train_detector` adds `QuantumLoggingHook` for models with quantum layers.
+The hook places a multiline string in `runner.log_buffer.output`. The
+standard logger prints each module name followed by four fields. With
+multiple quantum layers, each layer has its own named block. A trailing
+newline separates the blocks from subsequent training metrics:
 
-- `scale`: the coefficient used during the forward pass (`1` if disabled).
-- `norm`: L2 norm of the branch output before scaling.
-- `weighted_norm`: L2 norm of the actual scaled contribution.
+- `q_scale`, `c_scale`: coefficients used during the forward pass
+  (`1` if disabled).
+- `q_out`, `c_out`: the last quantum and classical output vectors before
+  scaling (five values each when `output_dim=5`). Both vectors refer to
+  the same last feature vector / RoI of the last layer call.
 
-These metrics appear alongside losses in the standard text and JSON training
-logs, once per `log_config.interval` iterations (50 batches by default).
-Only the last forward call for each branch in the latest batch is reported.
-There is no accumulation or averaging across calls, batches, or GPUs.
-Distributed training logs the local values from rank zero.
-Loss logging keeps its standard averaging behavior. Full output tensors are
-not logged. L2 norms depend on the output tensor size.
-Validation does not collect these metrics. With `residual=False`, the classical
-metrics are absent; the current forward does not apply `q_scale` in this mode,
-so the quantum `weighted_norm` equals `norm`.
+Metrics appear at the same interval as losses in the training logs, every
+`log_config.interval` iterations (50 batches by default). Values come from
+the last forward call of each branch in the latest batch, on rank zero.
+The standard JSON log stores the block as a string with newline characters.
+Output vectors are rounded to five decimal places for logging. Validation
+does not collect these metrics. With `residual=False`, only the quantum
+metrics are present.
 
 ______________________________________________________________________
 

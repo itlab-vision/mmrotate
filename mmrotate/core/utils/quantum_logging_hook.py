@@ -6,7 +6,7 @@ from mmrotate.models.utils.quantum_layer import QuantumLayer
 
 @HOOKS.register_module()
 class QuantumLoggingHook(Hook):
-    """Expose the latest branch scales and L2 norms to the standard logger.
+    """Log branch scales and the last output vectors alongside training logs.
 
     Metrics come from the last forward call of each branch in the current
     batch. Distributed training uses the local values from rank zero.
@@ -20,49 +20,53 @@ class QuantumLoggingHook(Hook):
     def before_run(self, runner):
         if get_dist_info()[0] != 0:
             return
-        for name, layer in runner.model.named_modules():
-            if not isinstance(layer, QuantumLayer):
-                continue
-            prefix = f'quantum/{name or "layer"}'
+        layers = [(name, layer)
+                  for name, layer in runner.model.named_modules()
+                  if isinstance(layer, QuantumLayer)]
+        for index, (name, layer) in enumerate(layers):
+            prefix = 'quantum' if len(layers) == 1 else f'quantum/{index}'
             branches = [('quantum', layer.out)]
             if layer.residual:
                 branches.append(('classical', layer.residual_layer))
             for branch, module in branches:
                 self._handles.append(
                     module.register_forward_hook(
-                        self._collector(f'{prefix}/{branch}', layer, branch)))
+                        self._collector(prefix, layer, branch)))
 
     def _collector(self, key, layer, branch):
 
         def collect(module, inputs, output):
             if not self._active or not module.training:
                 return
-            values = output.detach().float()
+            if output.numel() == 0:
+                return
+            values = output.detach().reshape(-1, output.shape[-1])[-1].clone()
             scale = layer.q_scale if branch == 'quantum' else layer.c_scale
             coefficient = (
                 values.new_tensor(1.0)
                 if scale is None else scale.detach().to(values).clone())
-            effective = coefficient if layer.residual else 1.0
-            norm = values.norm()
-            self._metrics[f'{key}/scale'] = coefficient
-            self._metrics[f'{key}/norm'] = norm
-            self._metrics[f'{key}/weighted_norm'] = (norm * effective).abs()
+            label = 'q' if branch == 'quantum' else 'c'
+            self._metrics[f'{key}/{label}_scale'] = coefficient
+            self._metrics[f'{key}/{label}_out'] = values
 
         return collect
 
     def before_train_iter(self, runner):
-        for key in list(runner.log_buffer.output):
-            if key.startswith('quantum/'):
-                del runner.log_buffer.output[key]
         self._metrics.clear()
-        self._active = True
+        runner.log_buffer.output.pop('quantum', None)
+        self._active = get_dist_info()[0] == 0
 
     def after_train_iter(self, runner):
         self._active = False
-        # LoggerHook emits the current metrics at its configured interval.
-        runner.log_buffer.output.update(
-            {key: value.item()
-             for key, value in self._metrics.items()})
+        if not self._metrics:
+            return
+        metrics = {
+            key: ([round(v, 5) for v in value.tolist()]
+                  if key.endswith('_out') else value.item())
+            for key, value in self._metrics.items()
+        }
+        runner.log_buffer.output['quantum'] = self._format_metrics(
+            metrics, runner)
         self._metrics.clear()
 
     def after_run(self, runner):
@@ -71,3 +75,23 @@ class QuantumLoggingHook(Hook):
             handle.remove()
         self._handles.clear()
         self._metrics.clear()
+
+    def _format_metrics(self, log_dict, runner):
+        blocks = []
+        layers = [(name, layer)
+                  for name, layer in runner.model.named_modules()
+                  if isinstance(layer, QuantumLayer)]
+        for index, (name, _) in enumerate(layers):
+            prefix = 'quantum' if len(layers) == 1 else f'quantum/{index}'
+            lines = []
+            for field in ('q_scale', 'c_scale', 'q_out', 'c_out'):
+                key = f'{prefix}/{field}'
+                if key in log_dict:
+                    value = log_dict[key]
+                    text = f'{value:.4f}' if isinstance(value,
+                                                        float) else str(value)
+                    lines.append(f'  {field}: {text}')
+            if lines:
+                blocks.append(f'{name or "QuantumLayer"}:\n' +
+                              '\n'.join(lines))
+        return '\n' + '\n'.join(blocks) + '\n'

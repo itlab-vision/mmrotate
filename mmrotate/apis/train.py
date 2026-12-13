@@ -10,6 +10,7 @@ from mmdet.datasets import (build_dataloader, build_dataset,
                             replace_ImageToTensor)
 
 from mmrotate.core.utils.quantum_logging_hook import QuantumLoggingHook
+from mmrotate.models.utils.quantum_layer import QuantumLayer
 from mmrotate.utils import (build_ddp, build_dp, compat_cfg,
                             find_latest_checkpoint, get_root_logger)
 
@@ -98,8 +99,8 @@ def train_detector(model,
         cfg.get('momentum_config', None),
         custom_hooks_config=cfg.get('custom_hooks', None))
 
-    # Collect branch metrics before logger hooks (priority VERY_LOW).
-    runner.register_hook(QuantumLoggingHook(), priority='LOW')
+    if any(isinstance(module, QuantumLayer) for module in model.modules()):
+        runner.register_hook(QuantumLoggingHook(), priority='LOW')
 
     if distributed:
         if isinstance(runner, EpochBasedRunner):

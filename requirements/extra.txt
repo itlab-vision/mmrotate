@@ -1,5 +1,9 @@
 gdown
 mmcls
+pennylane==0.32.0
+pylatexenc
 python-dotenv
+qiskit
+qiskit-machine-learning
 shapely
 timm==0.6.13

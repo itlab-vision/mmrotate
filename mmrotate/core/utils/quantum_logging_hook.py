@@ -41,12 +41,13 @@ class QuantumLoggingHook(Hook):
             if output.numel() == 0:
                 return
             values = output.detach().reshape(-1, output.shape[-1])[-1].clone()
-            scale = layer.q_scale if branch == 'quantum' else layer.c_scale
-            coefficient = (
-                values.new_tensor(1.0)
-                if scale is None else scale.detach().to(values).clone())
             label = 'q' if branch == 'quantum' else 'c'
-            self._metrics[f'{key}/{label}_scale'] = coefficient
+            if layer.residual:
+                scale = layer.q_scale if branch == 'quantum' else layer.c_scale
+                coefficient = (
+                    values.new_tensor(1.0)
+                    if scale is None else scale.detach().to(values).clone())
+                self._metrics[f'{key}/{label}_scale'] = coefficient
             self._metrics[f'{key}/{label}_out'] = values
 
         return collect
@@ -88,7 +89,7 @@ class QuantumLoggingHook(Hook):
                 key = f'{prefix}/{field}'
                 if key in log_dict:
                     value = log_dict[key]
-                    text = f'{value:.4f}' if isinstance(value,
+                    text = f'{value:.8f}' if isinstance(value,
                                                         float) else str(value)
                     lines.append(f'  {field}: {text}')
             if lines:

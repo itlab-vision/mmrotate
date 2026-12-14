@@ -36,29 +36,28 @@ where:
 
 Setting either scale to `None` omits scaling for that branch (equivalent to a fixed multiplier of 1).
 
-When `residual=False`, only the quantum processing branch contributes to the output, and `c_scale` is unused.
+When `residual=False`, the output is `y = Q(x)`. Neither `q_scale` nor
+`c_scale` is used.
 
 ### Training Metrics
 
 `train_detector` adds `QuantumLoggingHook` for models with quantum layers.
-The hook places a multiline string in `runner.log_buffer.output`. The
-standard logger prints each module name followed by four fields. With
-multiple quantum layers, each layer has its own named block. A trailing
-newline separates the blocks from subsequent training metrics:
+Each layer appears in the training log as a separate block with its module
+name and the following fields:
 
-- `q_scale`, `c_scale`: coefficients used during the forward pass
-  (`1` if disabled).
+- `q_scale`, `c_scale`: branch coefficients (`1` if scaling is disabled),
+  displayed with eight decimal places, e.g. `0.00001235`.
 - `q_out`, `c_out`: the last quantum and classical output vectors before
   scaling (five values each when `output_dim=5`). Both vectors refer to
-  the same last feature vector / RoI of the last layer call.
+  the same last feature vector / RoI of the last layer call. Values are
+  rounded to five decimal places.
 
 Metrics appear at the same interval as losses in the training logs, every
 `log_config.interval` iterations (50 batches by default). Values come from
 the last forward call of each branch in the latest batch, on rank zero.
-The standard JSON log stores the block as a string with newline characters.
-Output vectors are rounded to five decimal places for logging. Validation
-does not collect these metrics. With `residual=False`, only the quantum
-metrics are present.
+
+These metrics are collected during training. With `residual=False`, only
+`q_out` is shown.
 
 ______________________________________________________________________
 

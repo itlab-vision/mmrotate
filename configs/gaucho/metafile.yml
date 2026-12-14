@@ -99,3 +99,17 @@ Models:
     Metadata:
       Training Data: DOTAv1.0 multi-scale
     Weights: checkpoint/roi_transformer_r101_fpn_gaucho_probiou_1x_dota_ms_rr_le90.pth
+
+  - Name: roi_transformer_r101_fpn_gaucho_probiou_1x_dota_train_ms_rr_le90
+    In Collection: GauCho
+    Config: configs/gaucho/dotav1/SOTA/roi_transformer_r101_fpn_gaucho_probiou_1x_dota_train_ms_rr_le90.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:
+
+  - Name: gaussian_fcos_r152_fpn_gaucho_probiou_1x_dota_train_ms_rr_le90
+    In Collection: GauCho
+    Config: configs/gaucho/dotav1/SOTA/gaussian_fcos_r152_fpn_gaucho_probiou_1x_dota_train_ms_rr_le90.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:

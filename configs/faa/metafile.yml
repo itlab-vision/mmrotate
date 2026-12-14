@@ -163,3 +163,31 @@ Models:
     Metadata:
       Training Data: DOTAv1.0 multi-scale
     Weights: checkpoint/strip_rcnn_s_fpn_1x_dota_ms_rr_le90_faahead.pth
+
+  - Name: lsk_s_fpn_1x_dota_train_ms_rr_le90_faa
+    In Collection: FAA
+    Config: configs/faa/lsk_s_fpn_1x_dota_train_ms_rr_le90_faa.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:
+
+  - Name: lsk_s_fpn_1x_dota_train_ms_rr_le90_faahead
+    In Collection: FAA
+    Config: configs/faa/lsk_s_fpn_1x_dota_train_ms_rr_le90_faahead.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:
+
+  - Name: strip_rcnn_s_fpn_1x_dota_train_ms_rr_le90_faahead
+    In Collection: FAA
+    Config: configs/faa/strip_rcnn_s_fpn_1x_dota_train_ms_rr_le90_faahead.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:
+
+  - Name: strip_rcnn_s_fpn_1x_dota_train_ms_rr_le90_faa
+    In Collection: FAA
+    Config: configs/faa/strip_rcnn_s_fpn_1x_dota_train_ms_rr_le90_faa.py
+    Metadata:
+      Training Data: DOTAv1.0 multi-scale (train set)
+    Weights:
